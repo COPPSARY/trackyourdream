@@ -8,10 +8,12 @@ import { useStore } from "@/lib/store";
 import { isSimpleAdd, parseQuickAdd } from "@/lib/parse";
 import { modelDate } from "@/lib/dates";
 import { Hiro, type HiroMood } from "@/components/hiro/hiro";
+import { Typed, useBusyFace, useQuips } from "@/components/hiro/liveliness";
 import { Tip } from "@/components/ui/tooltip";
 import type { Status } from "@/lib/types";
 import { toAttachment, type Attachment } from "@/lib/images";
-import { ACCEPT, MAX_PDF, saveFile, toDoc, type Doc } from "@/lib/files";
+import { ACCEPT, MAX_FILE, MAX_INLINE, removeFiles, saveFile, toDoc, type Doc } from "@/lib/files";
+import { uploadRemote } from "@/lib/storage";
 import { calendarContext, needsCalendar } from "@/lib/calendar-context";
 import { noteToText, textToBlocks, type NoteFile } from "@/lib/notes";
 import { cn } from "@/lib/utils";
@@ -97,14 +99,13 @@ async function polish(taskId: string, original: string) {
 /** Saves the originals on this device, then writes the note that points to them. */
 async function makeNote(title: string, content: string, images: Attachment[], docs: Doc[]) {
   const files: NoteFile[] = [];
-  const originals = [
-    ...docs.map((d) => ({ meta: { id: d.id, name: d.name, mime: d.mime, size: d.size }, blob: async () => d.blob })),
+  const originals: { meta: NoteFile; blob: () => Promise<Blob> }[] = [
+    ...docs.map((d) => ({ meta: { id: d.id, name: d.name, mime: d.mime, size: d.size, path: d.path }, blob: async () => d.blob })),
     ...images.map((i) => ({ meta: { id: crypto.randomUUID(), name: i.name.replace(/\.\w+$/, "") + ".jpg", mime: i.mime, size: Math.round(i.data.length * 0.75) }, blob: async () => (await fetch(i.preview)).blob() })),
   ];
   for (const o of originals) {
     try {
-      await saveFile(o.meta, await o.blob());
-      files.push(o.meta);
+      files.push(await saveFile(o.meta, await o.blob()));
     } catch {
       toast.error(`Couldn't keep a copy of ${o.meta.name}.`);
     }
@@ -115,6 +116,29 @@ async function makeNote(title: string, content: string, images: Attachment[], do
   s.set({ noteId: open });
   return id;
 }
+
+/** PDFs that don't fit in the request are uploaded to storage, and the server reads them from there. */
+async function prepare(docs: Doc[], images: Attachment[]) {
+  let room = MAX_INLINE - images.reduce((n, i) => n + i.data.length * 0.75, 0);
+  const out: Doc[] = [];
+  for (const d of docs) {
+    if (d.mime !== "application/pdf") out.push(d);
+    else if (d.pdf && d.size <= room) {
+      room -= d.size;
+      out.push(d);
+    } else {
+      try {
+        out.push({ ...d, pdf: undefined, path: await uploadRemote(d, d.blob) });
+      } catch {
+        await removeFiles(out);
+        throw new UploadError(`I couldn't upload ${d.name}. Large PDFs need cloud storage, which may not be set up yet.`);
+      }
+    }
+  }
+  return out;
+}
+
+class UploadError extends Error {}
 
 let busy = false;
 
@@ -143,7 +167,10 @@ async function send(q: string, images: Attachment[] = [], docs: Doc[] = []) {
   busy = true;
   s.react("thinking", 0);
   s.set({ pending: true });
+  let sent: Doc[] = [];
+  let kept = false;
   try {
+    sent = await prepare(docs, images);
     const snapshot = s.tasks
       .filter((t) => t.status !== "done" && t.status !== "canceled")
       .map((t) => ({ id: t.id, title: t.title, status: t.status, priority: t.priority, due: t.dueAt, project: s.projects.find((p) => p.id === t.projectId)?.name ?? null, note: t.resumeNote || undefined }));
@@ -153,7 +180,7 @@ async function send(q: string, images: Attachment[] = [], docs: Doc[] = []) {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
-        message: q, history, mode, images: images.map((i) => ({ mime: i.mime, data: i.data })), files: docs.map((d) => ({ name: d.name, pdf: d.pdf, text: d.text })), calendar, note: lastNote ? noteToText(lastNote).slice(0, 8000) : undefined, tasks: snapshot, projects: s.projects.map((p) => p.name), now: new Date().toString(),
+        message: q, history, mode, images: images.map((i) => ({ mime: i.mime, data: i.data })), files: sent.map((d) => ({ name: d.name, pdf: d.pdf, text: d.text, path: d.path })), calendar, note: lastNote ? noteToText(lastNote).slice(0, 8000) : undefined, tasks: snapshot, projects: s.projects.map((p) => p.name), now: new Date().toString(),
         settings: { name: s.hiro.name, tone: s.hiro.tone, autonomy: s.hiro.autonomy, customPrompt: s.hiro.customPrompt },
       }),
     });
@@ -166,16 +193,18 @@ async function send(q: string, images: Attachment[] = [], docs: Doc[] = []) {
     // an attached file always ends up as a note, even if the model only answered in prose
     if (mode === "agent" && (draft || (docs.length && j.reply))) {
       const title = String(draft?.title || docs[0]?.name.replace(/\.\w+$/, "") || "Note from Hiro");
-      noteId = await makeNote(title, String(draft?.content || j.reply || ""), images, docs);
+      noteId = await makeNote(title, String(draft?.content || j.reply || ""), images, sent);
+      kept = true;
       done.push(`Saved note “${title}”`);
     }
     const text = String(j.reply || (done.length ? "Done." : "Hmm, I didn't catch that.")).replaceAll("**", "").replace(/^\s*\* /gm, "• ");
     useStore.getState().say({ from: "hiro", text, done, noteId });
     useStore.getState().react(done.length ? "success" : j.reply ? "idle" : "curious");
-  } catch {
-    useStore.getState().say({ from: "hiro", text: "I couldn't reach my brain just now. “add …” still works offline." });
+  } catch (e) {
+    useStore.getState().say({ from: "hiro", text: e instanceof UploadError ? e.message : "I couldn't reach my brain just now. “add …” still works offline." });
     useStore.getState().react("error");
   } finally {
+    if (!kept) removeFiles(sent.filter((d) => d.path)); // nothing points to these uploads
     busy = false;
     useStore.getState().set({ pending: false });
   }
@@ -208,9 +237,9 @@ export function HiroPanel({ className }: { className?: string }) {
       try {
         const d = await toDoc(f);
         setDocs((cur) => {
-          const pdfBytes = [...cur, d].reduce((n, x) => n + (x.pdf ? x.size : 0), 0);
-          if (cur.length >= 3 || pdfBytes > MAX_PDF) {
-            toast.error("That's too much at once. Up to 3 files, and 3 MB of PDFs.", { id: "too-many" });
+          const pdfBytes = [...cur, d].reduce((n, x) => n + (x.mime === "application/pdf" ? x.size : 0), 0);
+          if (cur.length >= 3 || pdfBytes > MAX_FILE) {
+            toast.error("That's too much at once. Up to 3 files, and 50 MB of PDFs.", { id: "too-many" });
             return cur;
           }
           return [...cur, d];
@@ -239,7 +268,13 @@ export function HiroPanel({ className }: { className?: string }) {
     return () => { clearTimeout(t); window.removeEventListener("pointerdown", wake); window.removeEventListener("keydown", wake); };
   }, []);
 
-  const shown: HiroMood = mood === "idle" && focused ? "listening" : mood;
+  // only replies that arrive while the panel is open get typed out
+  const last = chat.at(-1);
+  const [typedId, setTypedId] = React.useState(() => last?.id);
+  const typingId = last?.from === "hiro" && last.id !== typedId ? last.id : undefined;
+  const busyFace = useBusyFace(pending ? "thinking" : typingId ? "typing" : null);
+  const quip = useQuips(!busyFace && !focused && !text && (mood === "idle" || mood === "sleepy"));
+  const shown: HiroMood = busyFace?.mood ?? quip?.mood ?? (mood === "idle" && focused ? "listening" : mood);
   const submit = (q: string) => {
     if (busy) return;
     setText("");
@@ -268,7 +303,11 @@ export function HiroPanel({ className }: { className?: string }) {
           <Hiro size={104} avatar={hiro.avatar} mood={shown} track={shown === "idle" || shown === "listening"} />
         </button>
         <div className="mt-1 text-[17px] font-bold">{hiro.name}</div>
-        <div className="h-5 text-[13px] text-muted">{LINES[shown] ?? "your to-do buddy"}</div>
+        <div className="flex h-6 max-w-full items-center px-3 text-[13px] text-muted">
+          {quip && !busyFace
+            ? <span key={quip.line} className="truncate rounded-full border border-border bg-surface px-2.5 py-0.5 text-text" style={{ animation: "hiro-pop 0.35s cubic-bezier(.2,1.6,.4,1) both" }}>{quip.line}</span>
+            : <span className="truncate">{busyFace?.line ?? LINES[shown] ?? "your to-do buddy"}</span>}
+        </div>
       </div>
 
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
@@ -291,7 +330,7 @@ export function HiroPanel({ className }: { className?: string }) {
                 </div>
               )}
               {m.files?.map((f) => <div key={f} className="mb-1 flex items-center gap-1.5 text-[13px]"><Paperclip className="size-3.5 shrink-0" /><span className="truncate">{f}</span></div>)}
-              {m.text}
+              {m.id === typingId ? <Typed text={m.text} onStep={() => endRef.current?.scrollIntoView({ block: "end" })} onDone={() => setTypedId(m.id)} /> : m.text}
               {m.fix && (
                 <button
                   type="button"
@@ -320,7 +359,7 @@ export function HiroPanel({ className }: { className?: string }) {
         ))}
         {pending && (
           <div className="flex items-end gap-2" role="status" aria-label={`${hiro.name} is thinking`}>
-            <Hiro size={26} avatar={hiro.avatar} animate={false} />
+            <Hiro size={30} avatar={hiro.avatar} mood={busyFace?.mood ?? "thinking"} />
             <div className="flex gap-1 rounded-2xl rounded-bl-md bg-elevated px-3 py-3.5">
               {[0, 150, 300].map((d) => <span key={d} className="size-1.5 animate-bounce rounded-full bg-muted motion-reduce:animate-none" style={{ animationDelay: `${d}ms` }} />)}
             </div>

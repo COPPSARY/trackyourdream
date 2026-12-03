@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/utils/supabase/server";
-import { gemini, type GTool, type Tier } from "@/lib/gemini";
+import { deleteFromGemini, gemini, uploadToGemini, type GTool, type Tier } from "@/lib/gemini";
+import { BUCKET } from "@/lib/bucket";
 
 export const maxDuration = 60;
 
@@ -89,9 +90,11 @@ export async function POST(req: Request) {
   const images = (Array.isArray(body.images) ? body.images : [])
     .filter((i: { mime?: unknown; data?: unknown }) => i?.mime === "image/jpeg" && typeof i.data === "string" && i.data.length < 3_000_000)
     .slice(0, 3) as { mime: string; data: string }[];
+  // stored files must sit in the signed-in user's own folder
+  const own = new RegExp(`^files/${user.id}/[\\w-]+\\.pdf$`);
   const files = (Array.isArray(body.files) ? body.files : [])
-    .filter((f: { name?: unknown; pdf?: unknown; text?: unknown }) => typeof f?.name === "string" && ((typeof f.pdf === "string" && f.pdf.length < 4_300_000) || typeof f.text === "string"))
-    .slice(0, 3) as { name: string; pdf?: string; text?: string }[];
+    .filter((f: { name?: unknown; pdf?: unknown; text?: unknown; path?: unknown }) => typeof f?.name === "string" && ((typeof f.pdf === "string" && f.pdf.length < 4_300_000) || typeof f.text === "string" || (typeof f.path === "string" && own.test(f.path))))
+    .slice(0, 3) as { name: string; pdf?: string; text?: string; path?: string }[];
   const calendar = body.calendar as { status?: string; range?: string; events?: unknown[] } | undefined;
   const note = typeof body.note === "string" ? body.note.slice(0, 8000) : "";
   const { message, tasks = [], projects = [], now, settings = {} } = body as {
@@ -148,15 +151,26 @@ export async function POST(req: Request) {
   const outside = !!note || !!calendar?.events?.length;
   const mayDelete = !attached && (!outside || /\b(delete|remove|clear|drop)\b/i.test(ask));
   const usable = mayDelete ? tools : tools.filter((t) => t.name !== "delete_task");
-  const parts = [
-    ...images.map((i) => ({ inlineData: { mimeType: i.mime, data: i.data } })),
-    ...files.flatMap((f) => (f.pdf ? [{ text: `Attached file: ${f.name}` }, { inlineData: { mimeType: "application/pdf", data: f.pdf } }] : [{ text: `Attached file: ${f.name}\n<file>\n${f.text!.slice(0, 60_000)}\n</file>` }])),
-    { text: ask },
-  ];
+  const uploaded: string[] = [];
   try {
+    const parts: Record<string, unknown>[] = images.map((i) => ({ inlineData: { mimeType: i.mime, data: i.data } }));
+    for (const f of files) {
+      if (typeof f.text === "string") parts.push({ text: `Attached file: ${f.name}\n<file>\n${f.text.slice(0, 60_000)}\n</file>` });
+      else if (f.pdf) parts.push({ text: `Attached file: ${f.name}` }, { inlineData: { mimeType: "application/pdf", data: f.pdf } });
+      else {
+        const { data, error } = await supabase.storage.from(BUCKET).download(f.path!);
+        if (error || data.size > 50 * 1024 * 1024) throw new Error("couldn't read the stored file");
+        const g = await uploadToGemini(data, "application/pdf");
+        uploaded.push(g.name);
+        parts.push({ text: `Attached file: ${f.name}` }, { fileData: { mimeType: "application/pdf", fileUri: g.uri } });
+      }
+    }
+    parts.push({ text: ask });
     const r = await gemini({ tier, system, contents: [...history, { role: "user", parts }], tools: readOnly ? undefined : usable });
     return NextResponse.json({ reply: r.text.trim(), actions: readOnly ? [] : r.calls, model: r.model, tier });
   } catch (e) {
     return NextResponse.json({ error: String(e).slice(0, 200) }, { status: 502 });
+  } finally {
+    await Promise.all(uploaded.map(deleteFromGemini));
   }
 }

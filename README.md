@@ -38,6 +38,7 @@ The UI is designed for SF Pro Display, which Apple's licence does not allow us t
 2. **Google Cloud:** enable the *Google Calendar API* and *Google Tasks API*. Create a *Web application* OAuth client with the redirect URI `https://<project-ref>.supabase.co/auth/v1/callback`.
 3. **Supabase URLs:** under *Authentication → URL Configuration*, add `http://localhost:3000/auth/callback` to the redirect URLs.
 4. **Gemini:** create an API key in Google AI Studio.
+5. **File storage:** run `supabase/migrations/0002_storage.sql` in the Supabase SQL editor (or `npm run db:migrate`). It sets up the private `tyd` bucket with a 50 MB limit.
 
 ## Deploy on Vercel
 

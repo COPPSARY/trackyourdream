@@ -1,16 +1,18 @@
-import { get, set } from "idb-keyval";
+import { del, get, set } from "idb-keyval";
+import { downloadRemote, removeRemote, uploadRemote } from "./storage";
 import { unzip } from "./unzip";
 import type { NoteFile } from "./notes";
 
-/** A non-image attachment. PDFs go to the model as they are; everything else is turned into text here. */
+/** A non-image attachment. PDFs go to the model as they are (small ones inline, big ones via storage); everything else is turned into text here. */
 export type Doc = NoteFile & { blob: Blob; pdf?: string; text?: string };
 
 export const ACCEPT = "image/*,.pdf,.docx,.pptx,.txt,.md,.csv,.json";
 
 const MB = 1024 * 1024;
-/** Hosting rejects request bodies over 4.5 MB, and base64 adds a third. */
-export const MAX_PDF = 3 * MB;
-const MAX_FILE = 20 * MB;
+/** Hosting rejects request bodies over 4.5 MB, and base64 adds a third. Bigger PDFs are uploaded first. */
+export const MAX_INLINE = 3 * MB;
+/** Per file, and for the PDFs of one message together. */
+export const MAX_FILE = 50 * MB;
 const MAX_TEXT = 60_000;
 
 const toBase64 = (blob: Blob) =>
@@ -44,12 +46,11 @@ async function officeText(bytes: Uint8Array, kind: "docx" | "pptx") {
 /** Throws an Error whose message can be shown to the user. */
 export async function toDoc(file: File): Promise<Doc> {
   const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
-  if (file.size > MAX_FILE) throw new Error(`${file.name} is over 20 MB.`);
+  if (file.size > MAX_FILE) throw new Error(`${file.name} is over 50 MB.`);
   const base = { id: crypto.randomUUID(), name: file.name, mime: file.type || "application/octet-stream", size: file.size, blob: file as Blob };
 
   if (ext === "pdf") {
-    if (file.size > MAX_PDF) throw new Error(`${file.name} is too big. PDFs can be up to 3 MB.`);
-    return { ...base, mime: "application/pdf", pdf: await toBase64(file) };
+    return { ...base, mime: "application/pdf", pdf: file.size <= MAX_INLINE ? await toBase64(file) : undefined };
   }
   let text: string;
   try {
@@ -63,14 +64,23 @@ export async function toDoc(file: File): Promise<Doc> {
   return { ...base, text: text.slice(0, MAX_TEXT) };
 }
 
-/** Originals stay on this device (IndexedDB), like the notes they belong to. */
-export async function saveFile(meta: NoteFile, blob: Blob) {
-  await set(`tyd.file.${meta.id}`, blob);
+const key = (meta: NoteFile) => `tyd.file.${meta.id}`;
+
+/** Keeps a copy on this device and in cloud storage. Throws only if neither worked. */
+export async function saveFile(meta: NoteFile, blob: Blob): Promise<NoteFile> {
+  const [local, remote] = await Promise.allSettled([set(key(meta), blob), meta.path ? Promise.resolve(meta.path) : uploadRemote(meta, blob)]);
+  if (remote.status === "fulfilled") return { ...meta, path: remote.value };
+  if (local.status === "fulfilled") return meta;
+  throw remote.reason;
+}
+
+export async function removeFiles(files: NoteFile[]) {
+  await Promise.allSettled([...files.map((f) => del(key(f))), removeRemote(files.flatMap((f) => (f.path ? [f.path] : [])))]);
 }
 
 /** Downloads the original. Never opened as a page, so a hostile file can't run on our origin. */
 export async function downloadFile(meta: NoteFile) {
-  const blob = await get<Blob>(`tyd.file.${meta.id}`);
+  const blob = (await get<Blob>(key(meta)).catch(() => undefined)) ?? (meta.path ? await downloadRemote(meta.path) : undefined);
   if (!blob) return false;
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");

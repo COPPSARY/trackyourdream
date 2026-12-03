@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { useStore } from "@/lib/store";
 import { modelDate } from "@/lib/dates";
 import { noteToText, type Note, type NoteAnalysis, type NoteFile } from "@/lib/notes";
-import { downloadFile } from "@/lib/files";
+import { downloadFile, removeFiles } from "@/lib/files";
 import { Hiro } from "@/components/hiro/hiro";
 import { NoteEditor } from "./note-editor";
 import { useHydrated } from "./atoms";
@@ -141,6 +141,8 @@ export function NotesView() {
 
   const remove = (n: Note) => {
     s.removeNote(n.id);
+    // delete its files once the chance to undo has passed
+    if (n.files?.length) setTimeout(() => { if (!useStore.getState().notes.some((x) => x.id === n.id)) removeFiles(n.files!); }, 10_000);
     toast(`Deleted “${n.title || "Untitled"}”`, { action: { label: "Undo", onClick: () => useStore.getState().restoreNote(n) }, duration: 6000 });
   };
 

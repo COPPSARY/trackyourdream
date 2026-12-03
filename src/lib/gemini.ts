@@ -50,6 +50,36 @@ async function call(model: string, opts: {
   };
 }
 
+const API = "https://generativelanguage.googleapis.com";
+
+/** Files too big to send inline go through Gemini's Files API. Delete them once answered. */
+export async function uploadToGemini(file: Blob, mime: string) {
+  const key = process.env.GEMINI_API_KEY;
+  if (!key) throw new Error("GEMINI_API_KEY is not set");
+  const start = await fetch(`${API}/upload/v1beta/files`, {
+    method: "POST",
+    headers: {
+      "x-goog-api-key": key, "content-type": "application/json", "x-goog-upload-protocol": "resumable", "x-goog-upload-command": "start",
+      "x-goog-upload-header-content-length": String(file.size), "x-goog-upload-header-content-type": mime,
+    },
+    body: JSON.stringify({ file: { display_name: "attachment" } }),
+  });
+  const url = start.headers.get("x-goog-upload-url");
+  if (!start.ok || !url) throw new Error(`Gemini upload ${start.status}`);
+  const done = await fetch(url, { method: "POST", headers: { "x-goog-upload-offset": "0", "x-goog-upload-command": "upload, finalize" }, body: file });
+  if (!done.ok) throw new Error(`Gemini upload ${done.status}`);
+  let { file: info } = (await done.json()) as { file: { name: string; uri: string; state?: string } };
+  for (let i = 0; info.state === "PROCESSING" && i < 20; i++) {
+    await new Promise((r) => setTimeout(r, 1000));
+    info = await (await fetch(`${API}/v1beta/${info.name}`, { headers: { "x-goog-api-key": key } })).json();
+  }
+  return { name: info.name, uri: info.uri };
+}
+
+export async function deleteFromGemini(name: string) {
+  await fetch(`${API}/v1beta/${name}`, { method: "DELETE", headers: { "x-goog-api-key": process.env.GEMINI_API_KEY ?? "" } }).catch(() => {});
+}
+
 /** Tries the tier's model, then falls back (quota 429 / overload 503 / gone 404) so Hiro never just errors. */
 export async function gemini(opts: Parameters<typeof call>[1]) {
   const tier = opts.tier ?? "fast";

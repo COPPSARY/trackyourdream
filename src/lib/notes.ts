@@ -1,7 +1,7 @@
 export type BlockType = "p" | "h" | "todo" | "bullet" | "divider";
 export type Block = { id: string; type: BlockType; text: string; done?: boolean };
-/** The original file a note was made from; its contents are kept separately on this device. */
-export type NoteFile = { id: string; name: string; mime: string; size: number };
+/** The original file a note was made from; kept on this device and, when `path` is set, in Supabase Storage. */
+export type NoteFile = { id: string; name: string; mime: string; size: number; path?: string };
 export type Note = { id: string; title: string; blocks: Block[]; files?: NoteFile[]; createdAt: string; updatedAt: string };
 
 export type NoteAnalysis = {

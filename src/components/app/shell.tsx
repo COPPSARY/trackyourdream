@@ -20,12 +20,14 @@ import { cn } from "@/lib/utils";
 
 const NAV = [
   { href: "/app/today", label: "Today", icon: Sun, keys: ["G", "T"] },
-  { href: "/app/calendar", label: "Calendar", icon: CalendarDays, keys: ["G", "L"] },
-  { href: "/app/inbox", label: "Inbox", icon: Inbox, keys: ["G", "I"] },
-  { href: "/app/notes", label: "Notes", icon: NotebookPen, keys: ["G", "N"] },
   { href: "/app/upcoming", label: "Upcoming", icon: CalendarClock, keys: ["G", "U"] },
   { href: "/app/all", label: "All tasks", icon: Layers, keys: ["G", "A"] },
+  { href: "/app/notes", label: "Notes", icon: NotebookPen, keys: ["G", "N"] },
+  { href: "/app/calendar", label: "Calendar", icon: CalendarDays, keys: ["G", "L"] },
+  { href: "/app/inbox", label: "Inbox", icon: Inbox, keys: ["G", "I"] },
 ] as const;
+
+const tabs = (...names: string[]) => names.map((name) => NAV.find((n) => n.href === `/app/${name}`)!);
 
 function isTyping(t: EventTarget | null) {
   const el = t as HTMLElement | null;
@@ -214,7 +216,7 @@ export function Shell({ user, children }: { user: { name?: string | null; email?
 
         {/* Mobile tab bar */}
         <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden">
-          {[NAV[0], NAV[1]].map((n) => (
+          {tabs("today", "calendar").map((n) => (
             <Link key={n.href} href={n.href} className={cn("flex h-14 flex-col items-center justify-center gap-0.5 text-[12px] text-muted", path === n.href && "text-accent")}>
               <n.icon className="size-5" strokeWidth={1.6} />{n.label}
             </Link>
@@ -222,7 +224,7 @@ export function Shell({ user, children }: { user: { name?: string | null; email?
           <button onClick={() => set({ quickAddOpen: true })} aria-label="New task" className="relative">
             <span className="absolute left-1/2 top-[-14px] grid size-12 -translate-x-1/2 place-items-center rounded-full bg-accent text-accent-fg shadow-pop active:scale-95"><Plus className="size-6" /></span>
           </button>
-          {[NAV[2]].map((n) => (
+          {tabs("inbox").map((n) => (
             <Link key={n.href} href={n.href} className={cn("flex h-14 flex-col items-center justify-center gap-0.5 text-[12px] text-muted", path === n.href && "text-accent")}>
               <n.icon className="size-5" strokeWidth={1.6} />{n.label}
             </Link>
