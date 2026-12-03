@@ -44,6 +44,8 @@ type State = {
   /** calendar id → visible, only where it differs from Google's own tick */
   calShown: Record<string, boolean>;
   mood: HiroMood;
+  /** waiting for Hiro's reply (not persisted) */
+  pending: boolean;
   say: (m: Omit<ChatMsg, "id">) => void;
   react: (m: HiroMood, ms?: number) => void;
   // ui (not persisted)
@@ -112,6 +114,7 @@ export const useStore = create<State>()(
       restoreNote: (n) => set((s) => ({ notes: [n, ...s.notes] })),
       calShown: {},
       mood: "idle",
+      pending: false,
       say: (m) => set((s) => ({ chat: [...s.chat, { ...m, id: uid() }].slice(-60) })),
       react: (mood, ms = 1800) => {
         clearTimeout(moodTimer);

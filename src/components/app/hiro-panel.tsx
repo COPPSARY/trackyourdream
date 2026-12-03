@@ -4,7 +4,7 @@ import * as React from "react";
 import { ArrowUp, PanelRightClose, Eraser, MessageCircleQuestion, Zap, ImagePlus, X } from "lucide-react";
 import { toast } from "sonner";
 import { useStore } from "@/lib/store";
-import { parseQuickAdd } from "@/lib/parse";
+import { isSimpleAdd, parseQuickAdd } from "@/lib/parse";
 import { modelDate } from "@/lib/dates";
 import { Hiro, type HiroMood } from "@/components/hiro/hiro";
 import { Tip } from "@/components/ui/tooltip";
@@ -101,7 +101,7 @@ async function send(q: string, images: Attachment[] = []) {
   // Instant local path — no network wait for the most common action.
   const mode = s.chatMode;
   const m = mode === "ask" || images.length ? null : q.match(/^(?:add|new|todo|remind me to|remind me)\s+(.+)/i);
-  if (m) {
+  if (m && isSimpleAdd(m[1])) {
     const p = parseQuickAdd(m[1], s.projects);
     if (p.title) {
       const task = s.addTask({ title: p.title, dueAt: p.dueAt, hasTime: p.hasTime, priority: p.priority ?? 0, projectId: p.projectId, createdBy: "hiro" });
@@ -113,6 +113,7 @@ async function send(q: string, images: Attachment[] = []) {
 
   busy = true;
   s.react("thinking", 0);
+  s.set({ pending: true });
   try {
     const snapshot = s.tasks
       .filter((t) => t.status !== "done" && t.status !== "canceled")
@@ -136,6 +137,7 @@ async function send(q: string, images: Attachment[] = []) {
     useStore.getState().react("error");
   } finally {
     busy = false;
+    useStore.getState().set({ pending: false });
   }
 }
 
@@ -144,6 +146,7 @@ export function HiroPanel({ className }: { className?: string }) {
   const hiro = useStore((s) => s.hiro);
   const chat = useStore((s) => s.chat);
   const mood = useStore((s) => s.mood);
+  const pending = useStore((s) => s.pending);
   const [text, setText] = React.useState("");
   const mode = useStore((s) => s.chatMode);
   const [files, setFiles] = React.useState<Attachment[]>([]);
@@ -162,7 +165,7 @@ export function HiroPanel({ className }: { className?: string }) {
   const [focused, setFocused] = React.useState(false);
   const endRef = React.useRef<HTMLDivElement>(null);
 
-  React.useEffect(() => { endRef.current?.scrollIntoView({ block: "end" }); }, [chat.length, mood]);
+  React.useEffect(() => { endRef.current?.scrollIntoView({ block: "end" }); }, [chat.length, mood, pending]);
 
   // dozes off after a quiet minute, wakes on the next move
   React.useEffect(() => {
@@ -246,6 +249,14 @@ export function HiroPanel({ className }: { className?: string }) {
             </div>
           </div>
         ))}
+        {pending && (
+          <div className="flex items-end gap-2" role="status" aria-label={`${hiro.name} is thinking`}>
+            <Hiro size={26} avatar={hiro.avatar} animate={false} />
+            <div className="flex gap-1 rounded-2xl rounded-bl-md bg-elevated px-3 py-3.5">
+              {[0, 150, 300].map((d) => <span key={d} className="size-1.5 animate-bounce rounded-full bg-muted motion-reduce:animate-none" style={{ animationDelay: `${d}ms` }} />)}
+            </div>
+          </div>
+        )}
         <div ref={endRef} />
       </div>
 

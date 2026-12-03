@@ -12,6 +12,18 @@ export type Parsed = {
 
 const PRI: Record<string, Priority> = { urgent: 1, "1": 1, high: 2, "2": 2, med: 3, medium: 3, "3": 3, low: 4, "4": 4 };
 
+/**
+ * True only for one plain to-do ("dentist friday 3pm"), safe to save without the model.
+ * Lists, several dates, long messages and references like "add it" need Hiro to understand them.
+ */
+export function isSimpleAdd(text: string): boolean {
+  const t = text.trim();
+  if (t.length > 60 || /[,;?\n]/.test(t)) return false;
+  if (/^(it|this|that|these|those|them|all|everything)\b/i.test(t)) return false;
+  if (/\b(and|then|also|tasks?|to-?do list)\b/i.test(t)) return false;
+  return chrono.parse(t).length <= 1;
+}
+
 /** "call mom tomorrow 5pm !high #family" → structured. Runs locally, synchronously (speed contract). */
 export function parseQuickAdd(input: string, projects: Project[], now = new Date()): Parsed {
   let text = input;

@@ -98,7 +98,7 @@ export async function POST(req: Request) {
     `Current local time: ${now}. Projects: ${projects.join(", ") || "none"}.`,
     readOnly
       ? "You are in ASK mode: answer questions only. You cannot add or change anything. If asked to, say they can switch to Agent mode."
-      : "Use the tools to add/change tasks. Prefer acting over asking. Only call delete_task if explicitly asked.",
+      : "Use the tools to add/change tasks. Prefer acting over asking. Only call delete_task if explicitly asked. If a message lists several things, call create_task once per item, each with its own title and deadline. 'Add it' or 'add those' refers to what was said earlier in the conversation.",
     "Refer to tasks by title in prose, never by id. Keep replies under 40 words unless asked for a plan.",
     "Fix obvious spelling mistakes in task titles you create. If you can't tell what a word or request means, ask one short question instead of guessing. Don't repeat actions already done earlier in the conversation.",
     settings.autonomy === "ask" ? "Autonomy is ASK-FIRST: for anything destructive or ambiguous, ask instead of calling tools." : "",
