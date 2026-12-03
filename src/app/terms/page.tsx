@@ -12,7 +12,7 @@ export default function Terms() {
       <p>trackyourdream is an early-stage to-do app with a calendar, notes and an AI assistant. Features may change, break or be removed, and the service may stop at any time.</p>
 
       <h2>Your account and content</h2>
-      <p>You sign in with Google and are responsible for activity on your account. Your content stays yours. To-dos and notes are saved in your browser, so keep your own copy of anything important.</p>
+      <p>You sign in with Google and are responsible for activity on your account. Your content stays yours. To-dos and notes are saved to your account, but keep your own copy of anything important.</p>
 
       <h2>AI assistant</h2>
       <p>Hiro can make mistakes, including wrong dates or changes you did not mean. Check anything that matters.</p>

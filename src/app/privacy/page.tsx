@@ -20,7 +20,7 @@ export default function Privacy() {
 
       <h2>Content you create</h2>
       <ul>
-        <li><b>To-dos, notes, chat and settings</b> are saved in your browser on your device. They stay there after you sign out until you clear your browser&apos;s site data.</li>
+        <li><b>To-dos, projects, notes, recent chat and settings</b> are saved to your account in our Supabase database, so they follow you between devices. Each account can reach only its own. A copy is kept in your browser so the app opens quickly and works through a dropped connection; it stays after you sign out until you clear your browser&apos;s site data or another account signs in.</li>
         <li><b>Files and images you save with a note</b> are kept in your browser and in a private folder for your account in Supabase Storage, until you delete the note.</li>
       </ul>
 
@@ -40,8 +40,8 @@ export default function Privacy() {
       <ul>
         <li>Remove the app&apos;s access to your Google account at any time at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.</li>
         <li>Delete a note to delete its saved files.</li>
-        <li>Delete your to-dos, notes and chat by clearing this site&apos;s data in your browser.</li>
-        <li>Ask us to delete your account and stored files.</li>
+        <li>Delete to-dos and notes, or clear the chat, in the app. Clearing this site&apos;s data removes only the copy in your browser.</li>
+        <li>Ask us to delete your account and everything saved with it.</li>
       </ul>
 
       <h2>Changes and contact</h2>

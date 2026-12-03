@@ -30,6 +30,10 @@ type State = {
   projects: Project[];
   hiro: HiroSettings;
   seeded: boolean;
+  /** whose things these are, and what the account has already been told (see sync.ts) */
+  sync: { owner: string | null; cursor: string | null; seen: Record<string, string> };
+  /** not persisted */
+  syncState: "loading" | "saving" | "saved" | "offline";
   /** the walkthrough was finished or skipped */
   onboarded: boolean;
   chat: ChatMsg[];
@@ -94,17 +98,37 @@ function seed(): { tasks: Task[]; projects: Project[] } {
   return { tasks, projects };
 }
 
+const SAMPLE_TITLES = new Set(seed().tasks.map((t) => t.title));
+/** One of the example to-dos a new device starts with, never edited. */
+export const isUntouchedSample = (t: Task) => SAMPLE_TITLES.has(t.title) && t.createdAt === t.updatedAt;
+
+const DEFAULT_HIRO: HiroSettings = {
+  name: "Hiro", avatar: DEFAULT_AVATAR, tone: "friendly", autonomy: "do_tell",
+  staleDays: 3, briefingTime: "08:30", customPrompt: "",
+};
+
+/** What a device holds before it has met any account. */
+export const freshData = () => ({
+  ...seed(),
+  sync: { owner: null, cursor: null, seen: {} } as State["sync"],
+  onboarded: false,
+  chat: [] as ChatMsg[],
+  chatMode: "agent" as const,
+  notes: [] as Note[],
+  noteId: null,
+  selectedId: null,
+  focusedId: null,
+  calShown: {} as Record<string, boolean>,
+  hiro: DEFAULT_HIRO,
+});
+
 export const useStore = create<State>()(
   persist(
     (set, get) => ({
-      ...seed(),
+      ...freshData(),
       seeded: true,
-      onboarded: false,
-      chat: [],
+      syncState: "loading",
       panelOpen: true,
-      chatMode: "agent",
-      notes: [],
-      noteId: null,
       helpOpen: false,
       addNote: (init) => {
         const t = now();
@@ -114,7 +138,6 @@ export const useStore = create<State>()(
       },
       updateNote: (id, patch) => set((s) => ({ notes: s.notes.map((n) => (n.id === id ? { ...n, ...patch, updatedAt: now() } : n)) })),
       removeNote: (id) => set((s) => ({ notes: s.notes.filter((n) => n.id !== id), noteId: s.noteId === id ? null : s.noteId })),
-      calShown: {},
       mood: "idle",
       pending: false,
       say: (m) => set((s) => ({ chat: [...s.chat, { ...m, id: uid() }].slice(-60) })),
@@ -123,11 +146,7 @@ export const useStore = create<State>()(
         set({ mood });
         if (ms) moodTimer = setTimeout(() => set({ mood: "idle" }), ms);
       },
-      hiro: {
-        name: "Hiro", avatar: DEFAULT_AVATAR, tone: "friendly", autonomy: "do_tell",
-        staleDays: 3, briefingTime: "08:30", customPrompt: "",
-      },
-      quickAddOpen: false, selectedId: null, focusedId: null, pickerFor: null, sidebarOpen: true, hiroOpen: false,
+      quickAddOpen: false, pickerFor: null, sidebarOpen: true, hiroOpen: false,
 
       addTask: (p) => {
         const t = newTask(p);
@@ -201,7 +220,7 @@ export const useStore = create<State>()(
         s.tasks?.forEach((t) => { if (t.status === "backlog") t.status = "todo"; });
         return s as never;
       },
-      partialize: (s) => ({ tasks: s.tasks, projects: s.projects, hiro: s.hiro, seeded: s.seeded, onboarded: s.onboarded, chat: s.chat, panelOpen: s.panelOpen, calShown: s.calShown, notes: s.notes, chatMode: s.chatMode }),
+      partialize: (s) => ({ tasks: s.tasks, projects: s.projects, hiro: s.hiro, seeded: s.seeded, sync: s.sync, onboarded: s.onboarded, chat: s.chat, panelOpen: s.panelOpen, calShown: s.calShown, notes: s.notes, chatMode: s.chatMode }),
     },
   ),
 );

@@ -18,6 +18,7 @@ import { HiroPanel } from "./hiro-panel";
 import { deleteWithUndo } from "./task-row";
 import { cn } from "@/lib/utils";
 import { Onboarding } from "./onboarding";
+import { flushSync, useSync } from "@/lib/sync";
 
 const NAV = [
   { href: "/app/today", label: "Today", icon: Sun, keys: ["G", "T"] },
@@ -85,8 +86,13 @@ function useShortcuts() {
 
 const TITLES: Record<string, string> = { notes: "Notes", calendar: "Calendar", inbox: "Inbox", today: "Today", upcoming: "Upcoming", all: "All tasks", settings: "Settings" };
 
-export function Shell({ user, children }: { user: { name?: string | null; email?: string | null }; children: React.ReactNode }) {
+const SYNC_LABEL = { loading: "Loading…", saving: "Saving…", saved: "Saved to your account", offline: "Not synced yet · retrying" };
+
+export function Shell({ user, children }: { user: { id?: string; name?: string | null; email?: string | null }; children: React.ReactNode }) {
   useShortcuts();
+  useSync(user.id);
+  const owner = useStore((s) => s.sync.owner);
+  const syncState = useStore((s) => s.syncState);
   const path = usePathname();
   const hydrated = useHydrated();
   const tasks = useStore((s) => s.tasks);
@@ -136,6 +142,16 @@ export function Shell({ user, children }: { user: { name?: string | null; email?
     );
   };
 
+  // wait for the account's things on a new device, and never flash another account's
+  if (hydrated && user.id && owner !== user.id && !(owner === null && syncState === "offline")) {
+    return (
+      <div className="flex h-dvh flex-col items-center justify-center gap-3 bg-bg">
+        <Hiro size={72} avatar={hiro.avatar} mood="thinking" />
+        <p role="status" className="text-[15px] text-muted">Getting your things…</p>
+      </div>
+    );
+  }
+
   return (
     <div className="flex h-dvh overflow-hidden bg-bg">
       {/* Sidebar (desktop) */}
@@ -181,9 +197,10 @@ export function Shell({ user, children }: { user: { name?: string | null; email?
             <div className="flex items-center gap-1">
               <div className="flex-1" data-tour="settings">{link("/app/settings", "Settings", Settings)}</div>
               <ThemeToggle />
-              <Tip label="Sign out" side="top"><button onClick={async () => { await fetch("/api/google/events", { method: "DELETE" }); await createClient().auth.signOut(); router.replace("/"); router.refresh(); }} className="grid size-8 place-items-center rounded-md text-muted hover:bg-hover hover:text-text" aria-label="Sign out"><LogOut className="size-4" strokeWidth={1.5} /></button></Tip>
+              <Tip label="Sign out" side="top"><button onClick={async () => { await Promise.race([flushSync(), new Promise((r) => setTimeout(r, 4000))]); await fetch("/api/google/events", { method: "DELETE" }); await createClient().auth.signOut(); router.replace("/"); router.refresh(); }} className="grid size-8 place-items-center rounded-md text-muted hover:bg-hover hover:text-text" aria-label="Sign out"><LogOut className="size-4" strokeWidth={1.5} /></button></Tip>
             </div>
             <div className="truncate px-2 pt-1 text-[13px] text-dim">{user.email ?? user.name}</div>
+            {hydrated && user.id && <div role="status" className={cn("px-2 text-[12px] text-dim", syncState === "offline" && "text-accent")}>{SYNC_LABEL[syncState]}</div>}
           </div>
         </aside>
       )}
@@ -248,7 +265,7 @@ export function Shell({ user, children }: { user: { name?: string | null; email?
         </div>
       )}
       <QuickAdd />
-      {hydrated && <Onboarding />}
+      {hydrated && syncState !== "loading" && <Onboarding />}
       <ShortcutsHelp />
     </div>
   );
