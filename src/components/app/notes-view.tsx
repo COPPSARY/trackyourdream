@@ -10,6 +10,7 @@ import { noteToText, type Note, type NoteAnalysis, type NoteFile } from "@/lib/n
 import { downloadFile, removeFiles } from "@/lib/files";
 import { Hiro } from "@/components/hiro/hiro";
 import { NoteEditor } from "./note-editor";
+import { ConfirmDelete } from "./confirm-delete";
 import { useHydrated } from "./atoms";
 import { cn } from "@/lib/utils";
 
@@ -141,9 +142,8 @@ export function NotesView() {
 
   const remove = (n: Note) => {
     s.removeNote(n.id);
-    // delete its files once the chance to undo has passed
-    if (n.files?.length) setTimeout(() => { if (!useStore.getState().notes.some((x) => x.id === n.id)) removeFiles(n.files!); }, 10_000);
-    toast(`Deleted “${n.title || "Untitled"}”`, { action: { label: "Undo", onClick: () => useStore.getState().restoreNote(n) }, duration: 6000 });
+    removeFiles(n.files ?? []);
+    toast(`Deleted “${n.title || "Untitled"}”`);
   };
 
   if (note) {
@@ -152,7 +152,13 @@ export function NotesView() {
         <div className="mb-3 flex items-center justify-between">
           <button onClick={() => s.set({ noteId: null })} className="flex h-9 items-center gap-1 rounded-xl pr-3 text-[14px] text-muted hover:bg-hover"><ChevronLeft className="size-5" />All notes</button>
           <div className="flex gap-1">
-            <button onClick={() => remove(note)} aria-label="Delete note" className="grid size-9 place-items-center rounded-xl text-muted hover:bg-hover hover:text-danger"><Trash2 className="size-4" /></button>
+            <ConfirmDelete
+              title={`Delete “${note.title || "Untitled"}”?`}
+              description={note.files?.length ? `The note and its ${note.files.length} attached file${note.files.length > 1 ? "s" : ""} will be permanently deleted.` : "The note will be permanently deleted."}
+              onConfirm={() => remove(note)}
+            >
+              <button aria-label="Delete note" className="grid size-9 place-items-center rounded-xl text-muted hover:bg-hover hover:text-danger"><Trash2 className="size-4" /></button>
+            </ConfirmDelete>
             <button onClick={() => s.set({ noteId: null })} aria-label="Close note" className="grid size-9 place-items-center rounded-xl text-muted hover:bg-hover"><X className="size-4" /></button>
           </div>
         </div>

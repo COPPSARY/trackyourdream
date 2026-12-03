@@ -3,6 +3,7 @@
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/utils/supabase/server";
+import { GOOGLE_CALENDAR } from "@/lib/features";
 
 async function origin() {
   const h = await headers();
@@ -11,7 +12,7 @@ async function origin() {
   return `${proto}://${host}`;
 }
 
-/** Google sign-in handled by Supabase. Calendar scope requested up front for sync. */
+/** Google sign-in handled by Supabase. Calendar access is only requested while that feature is on. */
 export async function signInWithGoogle(form?: FormData) {
   if (form?.get("next") === "calendar") (await cookies()).set("tyd_next", "calendar", { path: "/", maxAge: 600, httpOnly: true, sameSite: "lax" });
   const supabase = await createClient();
@@ -19,8 +20,10 @@ export async function signInWithGoogle(form?: FormData) {
     provider: "google",
     options: {
       redirectTo: `${await origin()}/auth/callback`,
-      scopes: ["calendar.events", "calendar.calendarlist.readonly", "tasks"].map((s) => `https://www.googleapis.com/auth/${s}`).join(" "),
-      queryParams: { access_type: "offline", prompt: "consent" },
+      ...(GOOGLE_CALENDAR && {
+        scopes: ["calendar.events", "calendar.calendarlist.readonly", "tasks"].map((s) => `https://www.googleapis.com/auth/${s}`).join(" "),
+        queryParams: { access_type: "offline", prompt: "consent" },
+      }),
     },
   });
   if (error || !data.url) redirect("/?error=google");

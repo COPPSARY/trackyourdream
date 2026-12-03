@@ -1,24 +1,16 @@
 import "server-only";
 
 /**
- * Hiro runs on Gemini only.
- *  - "fast"     → Q&A, parsing help, short replies, summaries   (gemini-3.5-flash-lite)
- *  - "decision" → only when reasoning pays off: triage, prioritising, rescheduling
- *                 several tasks, "what should I focus on", weekly review   (GEMINI_DECISION_MODEL)
- * Callers pick the tier by task kind — no extra LLM call spent on routing.
+ * Hiro runs on Gemini only, on one light model: it has the most generous request quota.
+ * The backup is only used when the main one is out of quota or unavailable.
  */
-export type Tier = "fast" | "decision";
-
-const MODELS: Record<Tier, string> = {
-  fast: process.env.GEMINI_FAST_MODEL || "gemini-3.5-flash-lite",
-  decision: process.env.GEMINI_DECISION_MODEL || "gemini-3-flash-preview",
-};
+const MODEL = process.env.GEMINI_FAST_MODEL || "gemini-3.5-flash-lite";
+const BACKUP = "gemini-3.1-flash-lite";
 
 export type GContent = { role: "user" | "model"; parts: Record<string, unknown>[] };
 export type GTool = { name: string; description: string; parameters: Record<string, unknown> };
 
 async function call(model: string, opts: {
-  tier?: Tier;
   system?: string;
   contents: GContent[];
   tools?: GTool[];
@@ -80,12 +72,10 @@ export async function deleteFromGemini(name: string) {
   await fetch(`${API}/v1beta/${name}`, { method: "DELETE", headers: { "x-goog-api-key": process.env.GEMINI_API_KEY ?? "" } }).catch(() => {});
 }
 
-/** Tries the tier's model, then falls back (quota 429 / overload 503 / gone 404) so Hiro never just errors. */
+/** Falls back to the backup (quota 429 / overload 503 / gone 404) so Hiro never just errors. */
 export async function gemini(opts: Parameters<typeof call>[1]) {
-  const tier = opts.tier ?? "fast";
-  const chain = [...new Set([MODELS[tier], ...(tier === "decision" ? ["gemini-3-flash-preview"] : []), MODELS.fast])];
   let last: unknown;
-  for (const m of chain) {
+  for (const m of new Set([MODEL, BACKUP])) {
     try {
       return await call(m, opts);
     } catch (e) {

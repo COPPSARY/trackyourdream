@@ -42,7 +42,6 @@ type State = {
   addNote: (init?: Partial<Pick<Note, "title" | "blocks" | "files">>) => string;
   updateNote: (id: string, patch: Partial<Note>) => void;
   removeNote: (id: string) => void;
-  restoreNote: (n: Note) => void;
   /** calendar id → visible, only where it differs from Google's own tick */
   calShown: Record<string, boolean>;
   mood: HiroMood;
@@ -115,7 +114,6 @@ export const useStore = create<State>()(
       },
       updateNote: (id, patch) => set((s) => ({ notes: s.notes.map((n) => (n.id === id ? { ...n, ...patch, updatedAt: now() } : n)) })),
       removeNote: (id) => set((s) => ({ notes: s.notes.filter((n) => n.id !== id), noteId: s.noteId === id ? null : s.noteId })),
-      restoreNote: (n) => set((s) => ({ notes: [n, ...s.notes] })),
       calShown: {},
       mood: "idle",
       pending: false,

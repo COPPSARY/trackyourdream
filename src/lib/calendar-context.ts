@@ -1,9 +1,10 @@
 import { addDays, format, startOfDay, subDays } from "date-fns";
 import type { Cal, CalEvent } from "@/app/api/google/events/route";
+import { GOOGLE_CALENDAR } from "@/lib/features";
 
 export type CalendarContext =
   | { status: "ok"; range: string; events: { title: string; when: string; calendar: string; done?: boolean }[] }
-  | { status: "not_connected" | "error" };
+  | { status: "not_connected" | "error" | "coming_soon" };
 
 const ABOUT_TIME =
   /\b(calend[ae]r|cald?[ne]{1,2}d?[ae]?r|schedule|events?|meetings?|class(es)?|appointments?|agenda|free|busy|today|tonight|tomorrow|week(end)?|month|(mon|tues|wednes|thurs|fri|satur|sun)day|focus|plan|due|deadlines?|when)\b/i;
@@ -25,6 +26,7 @@ function when(e: CalEvent) {
 
 /** The last week and the next six, limited to the calendars the user has switched on. */
 export async function calendarContext(shown: Record<string, boolean>): Promise<CalendarContext> {
+  if (!GOOGLE_CALENDAR) return { status: "coming_soon" };
   const from = subDays(startOfDay(new Date()), 7);
   const to = addDays(startOfDay(new Date()), 45);
   try {

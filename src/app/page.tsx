@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 
 const FEATURES = [
   { icon: Zap, title: "Type it, it's added", text: "“call mom friday 5pm” becomes a to-do with a date. No forms, no waiting." },
-  { icon: CalendarDays, title: "Your Google Calendar", text: "See every calendar next to your to-dos, and add or edit events right there." },
+  { icon: CalendarDays, title: "Calendar view", text: "See your to-dos by date. Google Calendar sync is coming soon." },
   { icon: MessageCircle, title: "Ask or Agent", text: "Ask Hiro about your week, or let Hiro add and reschedule things for you." },
   { icon: ImagePlus, title: "Snap a to-do list", text: "Paste a screenshot or photo of a message and Hiro pulls out what you need to do." },
   { icon: NotebookPen, title: "Notes that turn into tasks", text: "Finish a meeting note and Hiro picks out the decisions and action items." },
@@ -40,9 +40,10 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
             <Hiro size={72} className="mx-auto mb-5" />
             <h1 className="text-[40px] font-bold leading-[1.05] tracking-[-0.03em] sm:text-[60px]">Tell Hiro. It&apos;s handled.</h1>
             <p className="mx-auto mt-4 max-w-[46ch] text-[18px] leading-7 text-muted">
-              A to-do list with a calendar, notes and a personal agent that does the busywork, so you never lose your rhythm.
+              trackyourdream is a to-do list with a calendar view, notes and a personal agent that does the busywork, so you never lose your rhythm.
             </p>
             <div className="mt-8 flex justify-center"><SignIn /></div>
+            <p className="mx-auto mt-3 max-w-[46ch] text-[13px] text-dim">Signing in with Google shares only your name, email address and profile picture, used to create your account. <a href="/privacy" className="underline">Privacy Policy</a></p>
             {error && <p role="alert" className="mt-3 text-[14px] text-danger">{ERRORS[error] ?? "Sign-in failed. Try again."}</p>}
           </div>
         </Row>

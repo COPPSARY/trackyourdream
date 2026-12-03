@@ -13,7 +13,7 @@ const STEPS: Step[] = [
   { mood: "love", title: "Hi there!", text: (n) => `I'm ${n}, your to-do buddy. Want a quick look around? It takes less than a minute.` },
   { target: "new-task", mood: "success", title: "Add a task", text: () => "Press New task or the C key and type it like you'd say it: “call mom friday 5pm”." },
   { target: "nav", mood: "curious", title: "Find your way", text: () => "Today is what matters now. Upcoming and All tasks hold the rest, then Notes, Calendar and Inbox." },
-  { target: "chat", mood: "listening", title: "Talk to me", text: () => "In Agent mode I add and change tasks. In Ask mode I only answer. Try “what's on Friday?” once your calendar is connected." },
+  { target: "chat", mood: "listening", title: "Talk to me", text: () => "In Agent mode I add and change tasks. In Ask mode I only answer. Try “what's due Friday?”" },
   { target: "attach", mood: "surprised", title: "Hand me files", text: () => "Attach a PDF, Word, PowerPoint or picture. In Agent mode I can turn it into notes or to-dos." },
   { target: "settings", mood: "love", title: "Make me yours", text: () => "In Settings you can change my look, name and tone, or replay this tour. That's it, have fun!" },
 ];

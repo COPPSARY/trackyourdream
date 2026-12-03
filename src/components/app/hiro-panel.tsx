@@ -145,7 +145,7 @@ let busy = false;
 async function send(q: string, images: Attachment[] = [], docs: Doc[] = []) {
   if ((!q && !images.length && !docs.length) || busy) return;
   const s = useStore.getState();
-  const history = s.chat.slice(-10).map((c) => ({ from: c.from, text: [c.text, ...(c.files ?? []).map((f) => `(attached ${f})`), ...(c.done ?? [])].filter(Boolean).join(" · ").slice(0, 600) }));
+  const history = s.chat.slice(-10).map((c) => ({ from: c.from, text: [c.text, ...(c.files ?? []).map((f) => `(attached ${f})`), ...(c.done ?? [])].filter(Boolean).join(" · ").slice(0, 2000) }));
   // the latest note Hiro made, so "add the deadlines from that file" works
   const lastNoteId = s.chat.slice(-10).findLast((c) => c.noteId)?.noteId;
   const lastNote = s.notes.find((n) => n.id === lastNoteId);

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { createClient } from "@/utils/supabase/server";
 import { GCAL_COOKIE, cookieOptions, seal } from "@/lib/google";
+import { GOOGLE_CALENDAR } from "@/lib/features";
 
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
@@ -15,7 +16,7 @@ export async function GET(request: Request) {
       const res = NextResponse.redirect(`${origin}${next}`);
       res.cookies.delete("tyd_next");
       const s = data.session;
-      if (s?.provider_token) {
+      if (GOOGLE_CALENDAR && s?.provider_token) {
         res.cookies.set(GCAL_COOKIE, seal({ uid: s.user.id, access: s.provider_token, refresh: s.provider_refresh_token ?? null, exp: Date.now() + 55 * 60 * 1000 }), cookieOptions);
       }
       return res;

@@ -4,6 +4,7 @@ import * as React from "react";
 import { addDays, addMonths, eachDayOfInterval, endOfMonth, endOfWeek, format, isSameDay, isSameMonth, startOfDay, startOfMonth, startOfWeek } from "date-fns";
 import { CalendarPlus, Check, ChevronLeft, ChevronRight, ExternalLink, RefreshCw } from "lucide-react";
 import { signInWithGoogle } from "@/app/actions";
+import { GOOGLE_CALENDAR } from "@/lib/features";
 import { toast } from "sonner";
 import { useStore } from "@/lib/store";
 import { parseQuickAdd } from "@/lib/parse";
@@ -41,6 +42,7 @@ function useEvents(from: Date, to: Date) {
   const [, bump] = React.useReducer((n: number) => n + 1, 0);
   const [loading, setLoading] = React.useState(false);
   const load = React.useCallback(async () => {
+    if (!GOOGLE_CALENDAR) return;
     const [f, t] = key.split("|");
     setLoading(true);
     try {
@@ -87,6 +89,7 @@ export function CalendarView() {
   const writable = (feed?.calendars ?? []).filter((c) => c.writable);
   /** always clickable: if Google can't take the event yet, say why and offer the fix */
   const newEvent = (d: Date) => {
+    if (!GOOGLE_CALENDAR) return;
     if (feed?.connected && writable.length > 0) return setDraft({ day: d });
     if (!feed) {
       toast(loading ? "Still loading your calendar. Try again in a second." : "Couldn't reach your calendar. Press refresh.");
@@ -131,9 +134,18 @@ export function CalendarView() {
         <button className={iconBtn} onClick={() => go(-1)} aria-label="Previous month"><ChevronLeft className="size-5" /></button>
         <button className="h-9 rounded-xl border border-border px-3 text-[14px] hover:bg-hover" onClick={() => { setMonth(startOfMonth(new Date())); setDay(startOfDay(new Date())); }}>Today</button>
         <button className={iconBtn} onClick={() => go(1)} aria-label="Next month"><ChevronRight className="size-5" /></button>
+        {GOOGLE_CALENDAR && <>
         <button onClick={() => newEvent(day)} className="order-last flex h-9 items-center gap-1.5 rounded-xl bg-accent px-3 text-[14px] font-bold text-accent-fg active:scale-95"><CalendarPlus className="size-4" /> New event</button>
         <button className={iconBtn} onClick={reload} aria-label="Refresh Google Calendar"><RefreshCw className={cn("size-4", loading && "animate-spin")} /></button>
+        </>}
       </div>
+
+      {!GOOGLE_CALENDAR && (
+        <div className="mb-3 flex flex-wrap items-center gap-3 rounded-2xl bg-accent-soft px-4 py-3">
+          <p className="min-w-[200px] flex-1 text-[14px]">Your to-dos show here by date. Google Calendar sync is on the way.</p>
+          <button disabled className="flex h-9 cursor-not-allowed items-center gap-2 rounded-xl border border-border-strong bg-surface px-4 text-[14px] font-bold text-muted"><CalendarPlus className="size-4" /> Connect Google Calendar · Coming soon</button>
+        </div>
+      )}
 
       {feed && !feed.connected && (
         <form action={signInWithGoogle} className="mb-3 flex flex-wrap items-center gap-3 rounded-2xl bg-accent-soft px-4 py-3">
@@ -208,7 +220,7 @@ export function CalendarView() {
       <section id="day-panel" className="-mx-3 mt-5 scroll-mb-6 sm:-mx-5">
         <div className="mb-2 flex items-center justify-between gap-2 px-4 sm:px-6">
           <h3 className="text-[18px] font-bold">{format(day, "EEEE, MMMM d")}</h3>
-          <button onClick={() => newEvent(day)} className="flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-border-strong px-3 text-[14px] hover:bg-hover"><CalendarPlus className="size-4" /> Add event</button>
+          {GOOGLE_CALENDAR && <button onClick={() => newEvent(day)} className="flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-border-strong px-3 text-[14px] hover:bg-hover"><CalendarPlus className="size-4" /> Add event</button>}
         </div>
         {eventsOn(day).map((e) => (
           <div key={e.id} className="mx-3 mb-2 flex items-center gap-3 rounded-2xl border border-border bg-surface px-3.5 py-3 hover:border-border-strong sm:mx-5">

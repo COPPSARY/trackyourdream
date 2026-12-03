@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { z } from "zod";
 import { createClient } from "@/utils/supabase/server";
 import { GCAL_COOKIE, cookieOptions, refreshAccess, seal, unseal } from "@/lib/google";
+import { GOOGLE_CALENDAR } from "@/lib/features";
 
 export type CalEvent = {
   id: string; title: string; start: string; end: string; allDay: boolean; link: string; calendar: string; color: string;
@@ -33,6 +34,7 @@ async function session() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { fail: NextResponse.json({ error: "unauthorized" }, { status: 401 }) };
+  if (!GOOGLE_CALENDAR) return { fail: NextResponse.json({ connected: false, events: [] }) };
 
   const jar = await cookies();
   let tokens = unseal(jar.get(GCAL_COOKIE)?.value);

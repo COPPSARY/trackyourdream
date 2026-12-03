@@ -5,7 +5,7 @@ A to-do app with a calendar, notes and Hiro, a personal agent that does the busy
 ## What it does
 
 - **Quick add:** "call mom friday 5pm" becomes a to-do with a date
-- **Google Calendar and Tasks:** view them, and add or edit events
+- **Calendar view** of your to-dos. Google Calendar and Tasks sync is built but switched off until Google verifies the app (`src/lib/features.ts`)
 - **Hiro chat:** Ask mode answers, Agent mode makes changes
 - **Images:** paste a screenshot of a list or message and Hiro adds the to-dos
 - **Notes:** finish a note and Hiro pulls out decisions and action items
@@ -43,7 +43,7 @@ The UI is designed for SF Pro Display, which Apple's licence does not allow us t
 ## Deploy on Vercel
 
 1. Go to [vercel.com/new](https://vercel.com/new) and import this repository.
-2. Add these environment variables: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GEMINI_API_KEY`, `GEMINI_FAST_MODEL`, `GEMINI_DECISION_MODEL`. `DATABASE_URL` is not needed on Vercel.
+2. Add these environment variables: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GEMINI_API_KEY`, `GEMINI_FAST_MODEL`. `DATABASE_URL` is not needed on Vercel.
 3. Deploy, and note your address, for example `https://your-app.vercel.app`.
 4. In Supabase, under *Authentication → URL Configuration*, set **Site URL** to that address and add `https://your-app.vercel.app/auth/callback` to the redirect URLs.
 5. While the Google OAuth app is in *Testing*, only listed test users can sign in. To open it to everyone, publish the app. The Calendar and Tasks scopes require Google's verification.

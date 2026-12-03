@@ -43,7 +43,6 @@ export async function POST(req: Request) {
   try {
     if (mode === "analyze") {
       const r = await gemini({
-        tier: "decision",
         json: true,
         system: [
           "You read a user's note and report what is in it. " + GUARD,
@@ -60,7 +59,6 @@ export async function POST(req: Request) {
       return NextResponse.json(Analysis.parse(JSON.parse(r.text)));
     }
     const r = await gemini({
-      tier: "fast",
       system: `You help the user with their note. ${GUARD} Current local time: ${now}. Be concrete and brief. Plain text, no markdown headings.`,
       contents: [{ role: "user", parts: [{ text: `NOTE:\n${note}\n\nMY REQUEST:\n${question || "Help me with this note."}` }] }],
     });
