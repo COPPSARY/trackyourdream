@@ -1,36 +1,60 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# trackyourdream
 
-## Getting Started
+A to-do app with a calendar, notes and Hiro, a personal agent that does the busywork.
 
-First, run the development server:
+## What it does
+
+- **Quick add:** "call mom friday 5pm" becomes a to-do with a date
+- **Google Calendar and Tasks:** view them, and add or edit events
+- **Hiro chat:** Ask mode answers, Agent mode makes changes
+- **Images:** paste a screenshot of a list or message and Hiro adds the to-dos
+- **Notes:** finish a note and Hiro pulls out decisions and action items
+- **Keyboard shortcuts**, light and dark mode, a customisable mascot
+
+Tasks and notes are currently saved in the browser (localStorage). They do not sync between devices yet.
+
+## Stack
+
+Next.js 16 · React 19 · Tailwind CSS 4 · Supabase (auth and database) · Gemini
+
+## Run locally
+
+Needs Node.js 20.9 or newer.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+cp .env.example .env.local   # then fill it in
+npm run db:migrate           # creates the database tables
+npm run dev                  # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### Fonts (optional)
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+The UI is designed for SF Pro Display, which Apple's licence does not allow us to redistribute. If you have a licence to use it, add `sf-pro-display-regular.otf` and `sf-pro-display-bold.otf` to `public/fonts/`. Without them the system font is used.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Setup
 
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+1. **Supabase:** create a project. Under *Authentication → Providers → Google*, enable Google and paste your client ID and secret.
+2. **Google Cloud:** enable the *Google Calendar API* and *Google Tasks API*. Create a *Web application* OAuth client with the redirect URI `https://<project-ref>.supabase.co/auth/v1/callback`.
+3. **Supabase URLs:** under *Authentication → URL Configuration*, add `http://localhost:3000/auth/callback` to the redirect URLs.
+4. **Gemini:** create an API key in Google AI Studio.
 
 ## Deploy on Vercel
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+1. Go to [vercel.com/new](https://vercel.com/new) and import this repository.
+2. Add these environment variables: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GEMINI_API_KEY`, `GEMINI_FAST_MODEL`, `GEMINI_DECISION_MODEL`. `DATABASE_URL` is not needed on Vercel.
+3. Deploy, and note your address, for example `https://your-app.vercel.app`.
+4. In Supabase, under *Authentication → URL Configuration*, set **Site URL** to that address and add `https://your-app.vercel.app/auth/callback` to the redirect URLs.
+5. While the Google OAuth app is in *Testing*, only listed test users can sign in. To open it to everyone, publish the app. The Calendar and Tasks scopes require Google's verification.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Scripts
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Development server |
+| `npm run build` | Production build |
+| `npm start` | Run the production build |
+| `npm run lint` | Lint |
+| `npm run db:migrate` | Apply SQL files in `supabase/migrations/` |
+
+Product notes live in [SPEC.md](SPEC.md); it describes plans, including features not built yet.

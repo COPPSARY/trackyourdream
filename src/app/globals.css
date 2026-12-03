@@ -1,26 +1,155 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ---------- Design tokens (SPEC §6) ---------- */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --bg: #fafaf9;
+  --surface: #ffffff;
+  --elevated: #f4f4f2;
+  --border: rgba(0, 0, 0, 0.11);
+  --border-strong: rgba(0, 0, 0, 0.2);
+  --hover: rgba(0, 0, 0, 0.04);
+  --text: #18181b;
+  --muted: #55555e;
+  --dim: #76767f;
+  --accent: #5b57e6;
+  --accent-fg: #ffffff;
+  --accent-soft: rgba(91, 87, 230, 0.1);
+  --success: #2e9d68;
+  --warn: #8f6600;
+  --danger: #d6443f;
+  --shadow-pop: 0 8px 30px rgba(0, 0, 0, 0.12), 0 0 0 1px rgba(0, 0, 0, 0.06);
+  --stripe: rgba(0, 0, 0, 0.05);
+}
+
+.dark {
+  color-scheme: dark;
+  --bg: #0b0b0d;
+  --surface: #101013;
+  --elevated: #16161a;
+  --border: rgba(255, 255, 255, 0.07);
+  --border-strong: rgba(255, 255, 255, 0.14);
+  --hover: rgba(255, 255, 255, 0.04);
+  --text: #ececef;
+  --muted: #8a8a93;
+  --dim: #5c5c66;
+  --accent: #6e6af0;
+  --accent-fg: #ffffff;
+  --accent-soft: rgba(110, 106, 240, 0.16);
+  --success: #4cb782;
+  --warn: #f2c94c;
+  --danger: #eb5757;
+  --shadow-pop: 0 8px 30px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.07);
+  --stripe: rgba(255, 255, 255, 0.045);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-elevated: var(--elevated);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-hover: var(--hover);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-dim: var(--dim);
+  --color-accent: var(--accent);
+  --color-accent-fg: var(--accent-fg);
+  --color-accent-soft: var(--accent-soft);
+  --color-success: var(--success);
+  --color-warn: var(--warn);
+  --color-danger: var(--danger);
+  --font-sans: "TYD SF", -apple-system, BlinkMacSystemFont, "SF Pro Display", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --shadow-pop: var(--shadow-pop);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+* {
+  border-color: var(--border);
+}
+
+html {
+  background: var(--bg);
+  color: var(--text);
+  font-size: 15.5px;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  /* no grey flash over whatever you tap on phones; buttons give their own press feedback */
+  -webkit-tap-highlight-color: transparent;
+  font-family: var(--font-sans);
+  min-height: 100dvh;
+  overscroll-behavior-y: none;
 }
+
+::selection {
+  background: var(--accent-soft);
+}
+
+/* diagonal stripe separator band (chanhdai-style) */
+.stripes {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    var(--stripe) 0,
+    var(--stripe) 1px,
+    transparent 1px,
+    transparent 6px
+  );
+}
+
+/* Never block rhythm: reduce motion respected globally */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+/* Hiro mascot animations (transform/opacity only) */
+@keyframes hiro-float {
+  0%, 100% { transform: translateY(0) }
+  50% { transform: translateY(-3%) }
+}
+@keyframes hiro-blink {
+  0%, 40%, 46%, 88%, 100% { transform: scaleY(1) }
+  43%, 91%, 97% { transform: scaleY(0.08) }
+  94% { transform: scaleY(1) }
+}
+@keyframes hiro-look {
+  0%, 38%, 62%, 100% { transform: translate(0, 0) }
+  42%, 48% { transform: translate(-5px, 0) }
+  52%, 58% { transform: translate(5px, -1px) }
+}
+@keyframes hiro-jump {
+  0% { transform: translateY(0) scale(1.08, .9) }
+  40% { transform: translateY(-12%) scale(.94, 1.08) }
+  75% { transform: translateY(0) scale(1.06, .94) }
+  100% { transform: none }
+}
+@keyframes hiro-pop { from { transform: scale(0) translateY(10px); opacity: 0 } to { transform: none; opacity: 1 } }
+@keyframes hiro-dot { 0%, 100% { opacity: .25 } 50% { opacity: 1 } }
+@keyframes hiro-z { 0% { opacity: 0; transform: translateY(6px) } 40% { opacity: 1 } 100% { opacity: 0; transform: translateY(-8px) } }
+@keyframes hiro-wobble {
+  0%, 100% { transform: rotate(-2deg) }
+  50% { transform: rotate(2deg) }
+}
+@keyframes hiro-bounce {
+  0% { transform: scale(1, 1) }
+  30% { transform: scale(1.08, 0.9) }
+  60% { transform: scale(0.96, 1.06) }
+  100% { transform: scale(1, 1) }
+}
+
+@keyframes tip-in {
+  from { opacity: 0; transform: translateY(2px) scale(0.98) }
+  to { opacity: 1; transform: none }
+}
+
+@keyframes fade { from { opacity: 0 } to { opacity: 1 } }
+@keyframes pop { from { opacity: 0; transform: translate(-50%, 4px) scale(0.985) } to { opacity: 1; transform: translate(-50%, 0) } }
+@keyframes slide-in { from { opacity: 0; transform: translateX(12px) } to { opacity: 1; transform: none } }
