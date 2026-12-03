@@ -1,7 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { ArrowUp, PanelRightClose, Eraser, MessageCircleQuestion, Zap, ImagePlus, X } from "lucide-react";
+import { ArrowUp, PanelRightClose, Eraser, MessageCircleQuestion, Zap, Paperclip, X } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { useStore } from "@/lib/store";
 import { isSimpleAdd, parseQuickAdd } from "@/lib/parse";
@@ -10,6 +11,9 @@ import { Hiro, type HiroMood } from "@/components/hiro/hiro";
 import { Tip } from "@/components/ui/tooltip";
 import type { Status } from "@/lib/types";
 import { toAttachment, type Attachment } from "@/lib/images";
+import { ACCEPT, MAX_PDF, saveFile, toDoc, type Doc } from "@/lib/files";
+import { calendarContext, needsCalendar } from "@/lib/calendar-context";
+import { noteToText, textToBlocks, type NoteFile } from "@/lib/notes";
 import { cn } from "@/lib/utils";
 
 type Action = { name: string; args: Record<string, unknown> };
@@ -90,17 +94,42 @@ async function polish(taskId: string, original: string) {
   }
 }
 
+/** Saves the originals on this device, then writes the note that points to them. */
+async function makeNote(title: string, content: string, images: Attachment[], docs: Doc[]) {
+  const files: NoteFile[] = [];
+  const originals = [
+    ...docs.map((d) => ({ meta: { id: d.id, name: d.name, mime: d.mime, size: d.size }, blob: async () => d.blob })),
+    ...images.map((i) => ({ meta: { id: crypto.randomUUID(), name: i.name.replace(/\.\w+$/, "") + ".jpg", mime: i.mime, size: Math.round(i.data.length * 0.75) }, blob: async () => (await fetch(i.preview)).blob() })),
+  ];
+  for (const o of originals) {
+    try {
+      await saveFile(o.meta, await o.blob());
+      files.push(o.meta);
+    } catch {
+      toast.error(`Couldn't keep a copy of ${o.meta.name}.`);
+    }
+  }
+  const s = useStore.getState();
+  const open = s.noteId; // don't pull the user away from the note they're on
+  const id = s.addNote({ title, blocks: textToBlocks(content), files });
+  s.set({ noteId: open });
+  return id;
+}
+
 let busy = false;
 
-async function send(q: string, images: Attachment[] = []) {
-  if ((!q && !images.length) || busy) return;
+async function send(q: string, images: Attachment[] = [], docs: Doc[] = []) {
+  if ((!q && !images.length && !docs.length) || busy) return;
   const s = useStore.getState();
-  const history = s.chat.slice(-10).map((c) => ({ from: c.from, text: [c.text, ...(c.done ?? [])].filter(Boolean).join(" · ").slice(0, 600) }));
-  s.say({ from: "me", text: q, thumbs: images.length ? images.map((i) => i.thumb) : undefined });
+  const history = s.chat.slice(-10).map((c) => ({ from: c.from, text: [c.text, ...(c.files ?? []).map((f) => `(attached ${f})`), ...(c.done ?? [])].filter(Boolean).join(" · ").slice(0, 600) }));
+  // the latest note Hiro made, so "add the deadlines from that file" works
+  const lastNoteId = s.chat.slice(-10).findLast((c) => c.noteId)?.noteId;
+  const lastNote = s.notes.find((n) => n.id === lastNoteId);
+  s.say({ from: "me", text: q, thumbs: images.length ? images.map((i) => i.thumb) : undefined, files: docs.length ? docs.map((d) => d.name) : undefined });
 
   // Instant local path — no network wait for the most common action.
   const mode = s.chatMode;
-  const m = mode === "ask" || images.length ? null : q.match(/^(?:add|new|todo|remind me to|remind me)\s+(.+)/i);
+  const m = mode === "ask" || images.length || docs.length ? null : q.match(/^(?:add|new|todo|remind me to|remind me)\s+(.+)/i);
   if (m && isSimpleAdd(m[1])) {
     const p = parseQuickAdd(m[1], s.projects);
     if (p.title) {
@@ -118,19 +147,30 @@ async function send(q: string, images: Attachment[] = []) {
     const snapshot = s.tasks
       .filter((t) => t.status !== "done" && t.status !== "canceled")
       .map((t) => ({ id: t.id, title: t.title, status: t.status, priority: t.priority, due: t.dueAt, project: s.projects.find((p) => p.id === t.projectId)?.name ?? null, note: t.resumeNote || undefined }));
+    const recent = [q, ...history.filter((h) => h.from === "me").slice(-2).map((h) => h.text)];
+    const calendar = needsCalendar(recent) ? await calendarContext(s.calShown) : undefined;
     const res = await fetch("/api/hiro/chat", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
-        message: q, history, mode, images: images.map((i) => ({ mime: i.mime, data: i.data })), tasks: snapshot, projects: s.projects.map((p) => p.name), now: new Date().toString(),
+        message: q, history, mode, images: images.map((i) => ({ mime: i.mime, data: i.data })), files: docs.map((d) => ({ name: d.name, pdf: d.pdf, text: d.text })), calendar, note: lastNote ? noteToText(lastNote).slice(0, 8000) : undefined, tasks: snapshot, projects: s.projects.map((p) => p.name), now: new Date().toString(),
         settings: { name: s.hiro.name, tone: s.hiro.tone, autonomy: s.hiro.autonomy, customPrompt: s.hiro.customPrompt },
       }),
     });
     const j = await res.json();
     if (!res.ok) throw new Error(j.error ?? "failed");
-    const done = mode === "agent" && j.actions?.length ? applyActions(images.length ? j.actions.filter((a: Action) => a.name !== "delete_task") : j.actions) : [];
+    const actions: Action[] = mode === "agent" ? (j.actions ?? []) : [];
+    const done = applyActions(images.length || docs.length ? actions.filter((a) => a.name !== "delete_task") : actions);
+    const draft = actions.find((a) => a.name === "create_note")?.args;
+    let noteId: string | undefined;
+    // an attached file always ends up as a note, even if the model only answered in prose
+    if (mode === "agent" && (draft || (docs.length && j.reply))) {
+      const title = String(draft?.title || docs[0]?.name.replace(/\.\w+$/, "") || "Note from Hiro");
+      noteId = await makeNote(title, String(draft?.content || j.reply || ""), images, docs);
+      done.push(`Saved note “${title}”`);
+    }
     const text = String(j.reply || (done.length ? "Done." : "Hmm, I didn't catch that.")).replaceAll("**", "").replace(/^\s*\* /gm, "• ");
-    useStore.getState().say({ from: "hiro", text, done });
+    useStore.getState().say({ from: "hiro", text, done, noteId });
     useStore.getState().react(done.length ? "success" : j.reply ? "idle" : "curious");
   } catch {
     useStore.getState().say({ from: "hiro", text: "I couldn't reach my brain just now. “add …” still works offline." });
@@ -150,15 +190,33 @@ export function HiroPanel({ className }: { className?: string }) {
   const [text, setText] = React.useState("");
   const mode = useStore((s) => s.chatMode);
   const [files, setFiles] = React.useState<Attachment[]>([]);
+  const [docs, setDocs] = React.useState<Doc[]>([]);
+  const router = useRouter();
   const [dragging, setDragging] = React.useState(false);
   const picker = React.useRef<HTMLInputElement>(null);
   const attach = async (list: Iterable<File>) => {
-    for (const f of [...list].filter((x) => x.type.startsWith("image/"))) {
+    for (const f of [...list]) {
+      if (f.type.startsWith("image/")) {
+        try {
+          const a = await toAttachment(f);
+          setFiles((cur) => (cur.length >= 3 ? cur : [...cur, a]));
+        } catch {
+          toast.error("Couldn't read that image. Try a PNG or JPG.");
+        }
+        continue;
+      }
       try {
-        const a = await toAttachment(f);
-        setFiles((cur) => (cur.length >= 3 ? cur : [...cur, a]));
-      } catch {
-        toast.error("Couldn't read that image. Try a PNG or JPG.");
+        const d = await toDoc(f);
+        setDocs((cur) => {
+          const pdfBytes = [...cur, d].reduce((n, x) => n + (x.pdf ? x.size : 0), 0);
+          if (cur.length >= 3 || pdfBytes > MAX_PDF) {
+            toast.error("That's too much at once. Up to 3 files, and 3 MB of PDFs.", { id: "too-many" });
+            return cur;
+          }
+          return [...cur, d];
+        });
+      } catch (e) {
+        toast.error(e instanceof Error ? e.message : "Couldn't read that file.");
       }
     }
   };
@@ -186,7 +244,8 @@ export function HiroPanel({ className }: { className?: string }) {
     if (busy) return;
     setText("");
     setFiles([]);
-    send(q.trim(), files);
+    setDocs([]);
+    send(q.trim(), files, docs);
   };
   const close = () => useStore.getState().set({ panelOpen: false, hiroOpen: false });
   const pokes: HiroMood[] = ["surprised", "love", "curious", "success"];
@@ -231,6 +290,7 @@ export function HiroPanel({ className }: { className?: string }) {
                   ))}
                 </div>
               )}
+              {m.files?.map((f) => <div key={f} className="mb-1 flex items-center gap-1.5 text-[13px]"><Paperclip className="size-3.5 shrink-0" /><span className="truncate">{f}</span></div>)}
               {m.text}
               {m.fix && (
                 <button
@@ -246,6 +306,15 @@ export function HiroPanel({ className }: { className?: string }) {
                 </button>
               )}
               {m.done?.map((d, i) => <div key={i} className="mt-1.5 rounded-lg border border-border bg-surface px-2 py-1 text-[13px] text-muted">✓ {d}</div>)}
+              {m.noteId && (
+                <button
+                  type="button"
+                  onClick={() => { useStore.getState().set({ noteId: m.noteId, hiroOpen: false }); router.push("/app/notes"); }}
+                  className="mt-1.5 block rounded-lg border border-border-strong bg-surface px-2.5 py-1 text-[13px] hover:bg-hover"
+                >
+                  Open note
+                </button>
+              )}
             </div>
           </div>
         ))}
@@ -284,11 +353,22 @@ export function HiroPanel({ className }: { className?: string }) {
           ))}
         </div>
       )}
-      <input ref={picker} type="file" accept="image/*" multiple hidden onChange={(e) => { attach(e.target.files ?? []); e.target.value = ""; }} />
+      {docs.length > 0 && (
+        <div className="mx-3 mt-2 flex shrink-0 flex-wrap gap-2">
+          {docs.map((d) => (
+            <div key={d.id} className="flex h-8 max-w-full items-center gap-1.5 rounded-xl border border-border bg-bg pl-2.5 pr-1 text-[13px]">
+              <Paperclip className="size-3.5 shrink-0 text-muted" />
+              <span className="truncate">{d.name}</span>
+              <button type="button" onClick={() => setDocs((c) => c.filter((x) => x.id !== d.id))} aria-label={`Remove ${d.name}`} className="grid size-6 shrink-0 place-items-center rounded-lg text-muted hover:bg-hover"><X className="size-3.5" /></button>
+            </div>
+          ))}
+        </div>
+      )}
+      <input ref={picker} type="file" accept={ACCEPT} multiple hidden onChange={(e) => { attach(e.target.files ?? []); e.target.value = ""; }} />
 
       <form onSubmit={(e) => { e.preventDefault(); submit(text); }} className="m-3 mt-2 flex shrink-0 items-center gap-2 rounded-2xl border border-border-strong bg-bg py-1.5 pl-3 pr-1.5 focus-within:border-accent">
-        <Tip label="Attach image" hint="Or paste / drop a screenshot or photo" tipKey="attach">
-          <button type="button" onClick={() => picker.current?.click()} aria-label="Attach image" className="-ml-1.5 grid size-8 shrink-0 place-items-center rounded-lg text-muted hover:bg-hover hover:text-text"><ImagePlus className="size-5" /></button>
+        <Tip label="Attach file" hint="PDF, Word, PowerPoint, text or image. Or paste / drop it" tipKey="attach">
+          <button type="button" onClick={() => picker.current?.click()} aria-label="Attach file" className="-ml-1.5 grid size-8 shrink-0 place-items-center rounded-lg text-muted hover:bg-hover hover:text-text"><Paperclip className="size-5" /></button>
         </Tip>
         <input
           id="hiro-input" value={text} onChange={(e) => setText(e.target.value)}
@@ -297,7 +377,7 @@ export function HiroPanel({ className }: { className?: string }) {
           placeholder={mode === "agent" ? `Tell ${hiro.name} what to do…` : `Ask ${hiro.name}…`} autoComplete="off" enterKeyHint="send"
           className="h-8 min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-dim"
         />
-        <button type="submit" disabled={!text.trim() && !files.length} aria-label="Send" className="grid size-9 place-items-center rounded-xl bg-accent text-accent-fg disabled:opacity-30"><ArrowUp className="size-4" /></button>
+        <button type="submit" disabled={!text.trim() && !files.length && !docs.length} aria-label="Send" className="grid size-9 place-items-center rounded-xl bg-accent text-accent-fg disabled:opacity-30"><ArrowUp className="size-4" /></button>
       </form>
     </aside>
   );

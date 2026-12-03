@@ -21,7 +21,7 @@ export function newTask(p: Partial<Task> & { title: string }): Task {
 
 const PROJECT_COLORS = ["#6e6af0", "#4cb782", "#f2c94c", "#eb5757", "#38c5ff", "#ff7ab8"];
 
-export type ChatMsg = { id: string; from: "me" | "hiro"; text: string; done?: string[]; thumbs?: string[]; fix?: { taskId: string; other: string; label: string } };
+export type ChatMsg = { id: string; from: "me" | "hiro"; text: string; done?: string[]; thumbs?: string[]; files?: string[]; noteId?: string; fix?: { taskId: string; other: string; label: string } };
 
 let moodTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -37,7 +37,7 @@ type State = {
   notes: Note[];
   noteId: string | null;
   helpOpen: boolean;
-  addNote: () => void;
+  addNote: (init?: Partial<Pick<Note, "title" | "blocks" | "files">>) => string;
   updateNote: (id: string, patch: Partial<Note>) => void;
   removeNote: (id: string) => void;
   restoreNote: (n: Note) => void;
@@ -104,10 +104,11 @@ export const useStore = create<State>()(
       notes: [],
       noteId: null,
       helpOpen: false,
-      addNote: () => {
+      addNote: (init) => {
         const t = now();
-        const n: Note = { id: uid(), title: "", blocks: [{ id: uid(), type: "p", text: "" }], createdAt: t, updatedAt: t };
+        const n: Note = { id: uid(), title: "", blocks: [{ id: uid(), type: "p", text: "" }], createdAt: t, updatedAt: t, ...init };
         set((s) => ({ notes: [n, ...s.notes], noteId: n.id }));
+        return n.id;
       },
       updateNote: (id, patch) => set((s) => ({ notes: s.notes.map((n) => (n.id === id ? { ...n, ...patch, updatedAt: now() } : n)) })),
       removeNote: (id) => set((s) => ({ notes: s.notes.filter((n) => n.id !== id), noteId: s.noteId === id ? null : s.noteId })),

@@ -1,12 +1,13 @@
 "use client";
 
 import * as React from "react";
-import { ChevronLeft, FileText, Plus, Sparkles, Trash2, Users, X } from "lucide-react";
+import { ChevronLeft, FileText, Paperclip, Plus, Sparkles, Trash2, Users, X } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { toast } from "sonner";
 import { useStore } from "@/lib/store";
 import { modelDate } from "@/lib/dates";
-import { noteToText, type Note, type NoteAnalysis } from "@/lib/notes";
+import { noteToText, type Note, type NoteAnalysis, type NoteFile } from "@/lib/notes";
+import { downloadFile } from "@/lib/files";
 import { Hiro } from "@/components/hiro/hiro";
 import { NoteEditor } from "./note-editor";
 import { useHydrated } from "./atoms";
@@ -134,6 +135,10 @@ export function NotesView() {
   const s = useStore.getState();
   const note = notes.find((n) => n.id === noteId);
 
+  const download = async (f: NoteFile) => {
+    if (!(await downloadFile(f).catch(() => false))) toast.error("That file isn't saved on this device.");
+  };
+
   const remove = (n: Note) => {
     s.removeNote(n.id);
     toast(`Deleted “${n.title || "Untitled"}”`, { action: { label: "Undo", onClick: () => useStore.getState().restoreNote(n) }, duration: 6000 });
@@ -150,6 +155,15 @@ export function NotesView() {
           </div>
         </div>
         <input value={note.title} onChange={(e) => s.updateNote(note.id, { title: e.target.value })} placeholder="Untitled" aria-label="Note title" autoFocus={!note.title} className="mb-3 w-full bg-transparent text-[30px] font-bold tracking-tight outline-none placeholder:text-dim" />
+        {!!note.files?.length && (
+          <div className="mb-3 flex flex-wrap gap-2" aria-label="Attached files">
+            {note.files.map((f) => (
+              <button key={f.id} onClick={() => download(f)} title="Download the original" className="flex h-9 max-w-full items-center gap-2 rounded-xl border border-border bg-surface px-3 text-[13px] hover:border-border-strong">
+                <Paperclip className="size-4 shrink-0 text-muted" /><span className="truncate">{f.name}</span>
+              </button>
+            ))}
+          </div>
+        )}
         <NoteEditor key={note.id} blocks={note.blocks} onChange={(blocks) => useStore.getState().updateNote(note.id, { blocks })} />
         <HiroReview key={`r-${note.id}`} note={note} />
       </div>
@@ -174,7 +188,7 @@ export function NotesView() {
             <button key={n.id} onClick={() => s.set({ noteId: n.id })} className="flex min-h-28 flex-col rounded-2xl border border-border bg-surface p-4 text-left hover:border-border-strong">
               <span className="w-full truncate text-[16px] font-bold">{n.title || "Untitled"}</span>
               <span className="mt-1 line-clamp-2 text-[14px] text-muted">{n.blocks.map((b) => b.text).filter(Boolean).join(" · ") || "Empty note"}</span>
-              <span className="mt-auto pt-2 text-[12px] text-dim">{formatDistanceToNow(new Date(n.updatedAt), { addSuffix: true })}</span>
+              <span className="mt-auto pt-2 text-[12px] text-dim">{formatDistanceToNow(new Date(n.updatedAt), { addSuffix: true })}{n.files?.length ? ` · ${n.files.length} file${n.files.length > 1 ? "s" : ""}` : ""}</span>
             </button>
           ))}
         </div>

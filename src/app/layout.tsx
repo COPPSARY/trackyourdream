@@ -15,6 +15,7 @@ export const metadata: Metadata = {
   title: { default: "trackyourdream", template: "%s · trackyourdream" },
   description: "A to-do app run by Hiro, your personal agent.",
   applicationName: "trackyourdream",
+  verification: { google: "f1GNIdYwDclyT2TBLsmodFoAnLQ6rRMih0SHRAliEvI" },
 };
 
 export const viewport: Viewport = {

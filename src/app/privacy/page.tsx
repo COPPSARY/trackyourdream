@@ -17,8 +17,8 @@ export default function Privacy() {
       </ul>
 
       <h2>AI features</h2>
-      <p>When you use Hiro, the text needed for your request is sent to Google&apos;s Gemini API. This can include your message, recent chat messages, your open to-dos and project names, notes you ask Hiro to read, images you attach, and your Hiro settings. Titles of to-dos added through chat are also sent for spelling correction. Google handles this data under the <a href="https://ai.google.dev/gemini-api/terms">Gemini API terms</a>, which may allow Google to use it to improve its products. Do not send sensitive information to Hiro.</p>
-      <p>Data from your Google Calendar and Google Tasks is not sent to the AI.</p>
+      <p>When you use Hiro, the text needed for your request is sent to Google&apos;s Gemini API. This can include your message, recent chat messages, your open to-dos and project names, notes you ask Hiro to read, images and files you attach, and your Hiro settings. Titles of to-dos added through chat are also sent for spelling correction. Google handles this data under the <a href="https://ai.google.dev/gemini-api/terms">Gemini API terms</a>, which may allow Google to use it to improve its products. Do not send sensitive information to Hiro.</p>
+      <p>When you ask Hiro something about your schedule, the titles, times and calendar names of your Google Calendar events and Google Tasks (from the past week to about six weeks ahead) are sent to the Gemini API to answer you. Files you save with a note are kept in your browser on your device.</p>
 
       <h2>Google user data</h2>
       <p>Our use of information received from Google APIs follows the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements. We use it only to provide the calendar and task features you see. We do not sell it, use it for advertising, or use it to train AI models, and no person reads it unless you ask us to for support, or the law or security requires it.</p>
