@@ -24,6 +24,9 @@ export default function Privacy() {
         <li><b>Files and images you save with a note</b> are kept in your browser and in a private folder for your account in Supabase Storage, until you delete the note.</li>
       </ul>
 
+      <h2>Analytics</h2>
+      <p>We use Vercel Web Analytics to count visits and page views. It records things such as the page address, referring site, country, browser and device type, without using cookies. We do not send it your to-dos, notes, chat or Google account details.</p>
+
       <h2>AI features</h2>
       <p>When you use Hiro, what is needed for your request is sent to Google&apos;s Gemini API. This can include your message, recent chat messages, your open to-dos and project names, notes you ask Hiro to read, images and files you attach, and your Hiro settings. Titles of to-dos added through chat are also sent for spelling correction. Large PDFs are copied to Gemini&apos;s file service while Hiro reads them, then deleted. Google handles this data under the <a href="https://ai.google.dev/gemini-api/terms">Gemini API terms</a>, which may allow Google to use it to improve its products. Do not send sensitive information to Hiro.</p>
 
