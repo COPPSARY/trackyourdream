@@ -30,6 +30,8 @@ type State = {
   projects: Project[];
   hiro: HiroSettings;
   seeded: boolean;
+  /** the walkthrough was finished or skipped */
+  onboarded: boolean;
   chat: ChatMsg[];
   panelOpen: boolean;
   /** agent: Hiro can change tasks. ask: answers only, never touches anything */
@@ -98,6 +100,7 @@ export const useStore = create<State>()(
     (set, get) => ({
       ...seed(),
       seeded: true,
+      onboarded: false,
       chat: [],
       panelOpen: true,
       chatMode: "agent",
@@ -200,7 +203,7 @@ export const useStore = create<State>()(
         s.tasks?.forEach((t) => { if (t.status === "backlog") t.status = "todo"; });
         return s as never;
       },
-      partialize: (s) => ({ tasks: s.tasks, projects: s.projects, hiro: s.hiro, seeded: s.seeded, chat: s.chat, panelOpen: s.panelOpen, calShown: s.calShown, notes: s.notes, chatMode: s.chatMode }),
+      partialize: (s) => ({ tasks: s.tasks, projects: s.projects, hiro: s.hiro, seeded: s.seeded, onboarded: s.onboarded, chat: s.chat, panelOpen: s.panelOpen, calShown: s.calShown, notes: s.notes, chatMode: s.chatMode }),
     },
   ),
 );

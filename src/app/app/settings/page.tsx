@@ -56,6 +56,7 @@ export default function SettingsPage() {
         <Row title="Custom instructions" desc="Added to Hiro's brain. e.g. “I work late; never remind me before 10am.”">
           <textarea value={hiro.customPrompt} onChange={(e) => p({ customPrompt: e.target.value })} rows={3} className="w-full rounded-md border border-border bg-transparent p-2 text-[15px] outline-none focus:border-accent sm:w-72" />
         </Row>
+        <Row title="Tour" desc={`Let ${hiro.name} walk you through the app again.`}><button onClick={() => useStore.getState().set({ onboarded: false })} className="h-8 rounded-md border border-border px-3 text-[14px] hover:bg-hover">Replay tour</button></Row>
         <Row title="Theme" desc="Light, dark or follow your system."><ThemeToggle className="grid size-8 place-items-center rounded-md border border-border text-muted hover:bg-hover" /></Row>
       </section>
     </div>

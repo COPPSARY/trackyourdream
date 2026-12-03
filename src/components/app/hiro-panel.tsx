@@ -288,6 +288,7 @@ export function HiroPanel({ className }: { className?: string }) {
   return (
     <aside
       aria-label={`Chat with ${hiro.name}`}
+      data-tour="chat"
       onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); setDragging(true); } }}
       onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDragging(false); }}
       onDrop={(e) => { e.preventDefault(); setDragging(false); attach(e.dataTransfer.files); }}
@@ -407,7 +408,7 @@ export function HiroPanel({ className }: { className?: string }) {
 
       <form onSubmit={(e) => { e.preventDefault(); submit(text); }} className="m-3 mt-2 flex shrink-0 items-center gap-2 rounded-2xl border border-border-strong bg-bg py-1.5 pl-3 pr-1.5 focus-within:border-accent">
         <Tip label="Attach file" hint="PDF, Word, PowerPoint, text or image. Or paste / drop it" tipKey="attach">
-          <button type="button" onClick={() => picker.current?.click()} aria-label="Attach file" className="-ml-1.5 grid size-8 shrink-0 place-items-center rounded-lg text-muted hover:bg-hover hover:text-text"><Paperclip className="size-5" /></button>
+          <button type="button" data-tour="attach" onClick={() => picker.current?.click()} aria-label="Attach file" className="-ml-1.5 grid size-8 shrink-0 place-items-center rounded-lg text-muted hover:bg-hover hover:text-text"><Paperclip className="size-5" /></button>
         </Tip>
         <input
           id="hiro-input" value={text} onChange={(e) => setText(e.target.value)}

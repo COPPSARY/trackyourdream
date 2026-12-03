@@ -17,6 +17,7 @@ import { TaskDetail } from "./task-detail";
 import { HiroPanel } from "./hiro-panel";
 import { deleteWithUndo } from "./task-row";
 import { cn } from "@/lib/utils";
+import { Onboarding } from "./onboarding";
 
 const NAV = [
   { href: "/app/today", label: "Today", icon: Sun, keys: ["G", "T"] },
@@ -147,7 +148,7 @@ export function Shell({ user, children }: { user: { name?: string | null; email?
               <button onClick={() => set({ sidebarOpen: false })} className="grid size-6 place-items-center rounded-md text-dim hover:bg-hover hover:text-text" aria-label="Collapse sidebar"><PanelLeft className="size-4" /></button>
             </Tip>
           </div>
-          <div className="px-2 pb-2">
+          <div className="px-2 pb-2" data-tour="new-task">
             <Tip label="Quick add" hint="Capture a task in a sentence" shortcut={["C"]} side="right">
               <button onClick={() => set({ quickAddOpen: true })} className="flex h-11 w-full items-center gap-2 rounded-xl bg-accent px-3 text-[15px] font-bold text-accent-fg active:scale-[0.99]">
                 <Plus className="size-5" strokeWidth={2.4} /> New task
@@ -155,7 +156,7 @@ export function Shell({ user, children }: { user: { name?: string | null; email?
               </button>
             </Tip>
           </div>
-          <nav className="flex flex-col gap-px px-2">
+          <nav className="flex flex-col gap-px px-2" data-tour="nav">
             {NAV.map((n) => link(n.href, n.label, n.icon, n.keys, hydrated ? counts[n.href.split("/")[2]] : 0))}
           </nav>
           <div className="mt-4 px-4 pb-1 text-[13px] font-medium text-dim">Projects</div>
@@ -178,7 +179,7 @@ export function Shell({ user, children }: { user: { name?: string | null; email?
               </button>
             </Tip>
             <div className="flex items-center gap-1">
-              <div className="flex-1">{link("/app/settings", "Settings", Settings)}</div>
+              <div className="flex-1" data-tour="settings">{link("/app/settings", "Settings", Settings)}</div>
               <ThemeToggle />
               <Tip label="Sign out" side="top"><button onClick={async () => { await fetch("/api/google/events", { method: "DELETE" }); await createClient().auth.signOut(); router.replace("/"); router.refresh(); }} className="grid size-8 place-items-center rounded-md text-muted hover:bg-hover hover:text-text" aria-label="Sign out"><LogOut className="size-4" strokeWidth={1.5} /></button></Tip>
             </div>
@@ -247,6 +248,7 @@ export function Shell({ user, children }: { user: { name?: string | null; email?
         </div>
       )}
       <QuickAdd />
+      {hydrated && <Onboarding />}
       <ShortcutsHelp />
     </div>
   );
