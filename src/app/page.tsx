@@ -88,7 +88,11 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
       </main>
 
       <footer className="border-t border-border">
-        <div className="mx-auto max-w-[1040px] border-x border-border px-5 py-5 text-[14px] text-dim sm:px-8">trackyourdream</div>
+        <div className="mx-auto flex max-w-[1040px] flex-wrap gap-x-5 gap-y-2 border-x border-border px-5 py-5 text-[14px] text-dim sm:px-8">
+          <span className="mr-auto">trackyourdream</span>
+          <a href="/privacy" className="text-muted hover:text-text">Privacy Policy</a>
+          <a href="/terms" className="text-muted hover:text-text">Terms of Service</a>
+        </div>
       </footer>
     </div>
   );
